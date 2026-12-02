@@ -1,6 +1,7 @@
 import smclib as smc
 import numpy as np
 import matplotlib.pyplot as plt
+import time
 
 rng = np.random.RandomState(0)
 
@@ -46,20 +47,71 @@ def fcn2(a,b,c,d):
     return np.linalg.norm(np.array([a-c,b-d]),ord=2,axis=0)
 
 rng = np.random.RandomState(0)
-
-sim = smc.MCSim([fcn0, fcn1, fcn2], int(20e5))
+sim = smc.MCSim([fcn0, fcn1, fcn2], int(1e3))
 sim.addDistribution(smc.dist_uniform_points_in_circle(0.1,rng,(0,0),"Pts 1")) # a,b
 sim.addDistribution(smc.dist_uniform_points_in_circle(0.1,rng,(0,5),"Pts 2")) # c,d
-sim.simulate()
-sim.computePDF_CDF(bins=300)
+#sim.addDistribution(smc.dist_uniform(0.1,0.2,rng))
+#sim.addDistribution(smc.dist_uniform(0.1,0.2,rng))
+#sim.addDistribution(smc.dist_uniform(2.1,3.0,rng))
+#sim.addDistribution(smc.dist_uniform(-2,-1,rng))
+#sim.simulate(append=True)
+#sim.computePDF_CDF(bins=200)
+#sim.simulate(append=True,N=200)
 
-p=0.75
+
+p=0.8
 idx = 0
-ret = sim.getStatsPDF_1D(p, idx)
-print(f"min = {ret[0]}")
-print(f"max = {ret[1]}")
-print(f"mean= {ret[2]}")
-print(f"medi= {ret[3]}")
+N = [1e3, 1e4, 1e5, 1e6, 4e6, 5e6]
+
+t0_0 = time.time()
+mins, maxs = [], []
+for n in N:    
+    sim.simulate(N=n,append=True)
+    sim.computePDF_CDF(bins=200)
+    ret = sim.getStatsPDF_1D(p, idx)
+    mins.append(ret[0])
+    maxs.append(ret[1])
+t0_1 = time.time()
+
+N=np.cumsum(N)
+
+plt.figure(0)
+plt.subplot(2,1,1)
+plt.semilogx(N, mins, marker='o')
+plt.grid()
+plt.subplot(2,1,2)
+plt.semilogx(N, maxs, marker='o')
+plt.grid()
+plt.show(block=False)
+
+rng = np.random.RandomState(0)
+sim = smc.MCSim([fcn0, fcn1, fcn2], int(1e3))
+sim.addDistribution(smc.dist_uniform_points_in_circle(0.1,rng,(0,0),"Pts 1")) # a,b
+sim.addDistribution(smc.dist_uniform_points_in_circle(0.1,rng,(0,5),"Pts 2")) # c,d
+
+
+t1_0 = time.time()
+mins, maxs = [], []
+for n in N:    
+    sim.simulate(N=n)
+    sim.computePDF_CDF(bins=200)
+    ret = sim.getStatsPDF_1D(p, idx)
+    mins.append(ret[0])
+    maxs.append(ret[1])
+t1_1 = time.time()
+print(f"V0 = {t0_1-t0_0}")
+print(f"V1 = {t1_1-t1_0}")
+
+plt.figure(1)
+plt.subplot(2,1,1)
+plt.semilogx(N, mins, marker='o')
+plt.grid()
+plt.subplot(2,1,2)
+plt.semilogx(N, maxs, marker='o')
+plt.grid()
+plt.show()
+
+
 
 sim.plotPDF_CDF_1D_Data(fcn_indices=[idx], title="El Titel", p_intervall=p, xlabel="x-axis",ylabelPDF="PDF / Counts", ylabelCDF="CDF")
 
