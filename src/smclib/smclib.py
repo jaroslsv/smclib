@@ -6,6 +6,7 @@ Author:         Yaroslav Kovalev
 
 import numpy as np
 import matplotlib.pyplot as plt
+from matplotlib.ticker import MaxNLocator
 from time import thread_time_ns
 
 def __getSymBoundsFromP__(p:float):
@@ -99,6 +100,9 @@ class MCSim:
 
     def addDistribution(self, d:Distribution):
         self.distributions.append(d)
+
+    def updateDistribution(self, index:int, d:Distribution):
+        self.distributions[index] = d
 
     def simulate(self, N=None, append=False):
         # N != None --> override self.shots
@@ -269,11 +273,134 @@ class MCSim:
 
         plt.show(block=block)
 
-    def plotPDF_CDF_2D_Data(self, fcn_index:int, fcn_subindices=[]):
+    def plotPDF_CDF_2D_Data(self, fcn_index:int, fcn_subindices=[],
+                            xlabel="", ylabel="", title="", cbarlabel="", histlabel="",
+                            bins=50, levels=8, p_contours=None, density=False,
+                            contour_color="white", block=True):
+        """Plot the point density of 2D results as a heatmap with iso-lines and marginal histograms.
+
+        Layout: heatmap of the 2D histogram (colormap 'viridis') with iso-lines and a
+        colorbar; histogram of X above and histogram of Y to the right of the heatmap.
+        All three plots share their axes, i.e. the marginal histograms use the same
+        bin edges and axis limits as the heatmap.
+
+        The data are taken directly from self.results; computePDF_CDF() is not required.
+
+        Args:
+            fcn_index (int): Index of the function in self.functions. Its result must
+                have the shape (m, n) with m >= 2 (e.g. a function returning np.array([x, y])).
+            fcn_subindices (list): Exactly two row indices [i, j] of that result:
+                X = results[fcn_index][i], Y = results[fcn_index][j].
+            xlabel (str): Label of the x-axis (also applies to the X histogram).
+            ylabel (str): Label of the y-axis (also applies to the Y histogram).
+            title (str): Title of the figure.
+            cbarlabel (str): Label of the colorbar.
+            histlabel (str): Label of the frequency axis of both marginal histograms.
+            bins (int or (int, int) or array-like): Bin specification as accepted by
+                np.histogram2d. Default 50 (note: computePDF_CDF uses 100 by default).
+            levels (int or array-like or None): Iso-lines of equal density.
+                - int n: at most n lines at "nice" values between 0 and the maximum
+                  (both excluded); their values are also marked on the colorbar.
+                - array-like: explicit level values (counts or density, see 'density').
+                - 0 or None: no iso-lines.
+                Ignored if 'p_contours' is given.
+            p_contours (tuple of float or None): Probability masses p with 0 < p < 1,
+                e.g. (0.5, 0.9). Draws the iso-lines enclosing the highest-density region
+                that contains the fraction p of all points; lines are labelled with p.
+            density (bool): False --> number of points per bin (as in the 1D plot);
+                True --> probability density (integral = 1). Applies to the heatmap
+                and both marginal histograms.
+            contour_color (str): Matplotlib color of the iso-lines. Default 'white'.
+            block (bool): Passed to plt.show(block=...).
+
+        Returns:
+            tuple: (fig, ax_main, ax_histx, ax_histy, ax_cbar), so the figure and all
+            axes can be modified afterwards (useful with block=False).
+
+        Raises:
+            ValueError: If 'fcn_subindices' does not contain exactly two indices, or a
+                value in 'p_contours' is not within 0 < p < 1.
+            TypeError: If the result of the function is not two-dimensional.
+
+        Notes:
+            The iso-lines are computed from the unsmoothed 2D histogram. In sparsely
+            populated regions (low number of shots, many bins, p close to 1) they are
+            therefore jagged; increase the number of shots or reduce 'bins'.
+            The axes are not scaled equally, so a circle may appear as an ellipse.
+
+        Example:
+            >>> sim.plotPDF_CDF_2D_Data(0, [0, 1],
+            ...     xlabel="X-position [mm]", ylabel="Y-position [mm]", title="Hole position",
+            ...     cbarlabel="Points per bin", histlabel="Points", p_contours=(0.5, 0.9))
+        """
         if len(fcn_subindices) != 2:
-            raise ValueError("for 2D-data exactly 2 'fcn_subindices' are needed")   
+            raise ValueError("for 2D-data exactly 2 'fcn_subindices' are needed")
+
+        data = np.asarray(self.results[fcn_index])
+        if data.ndim != 2:
+            raise TypeError("result of function must have the shape (m, n) with m >= 2")
+        x = data[fcn_subindices[0]]
+        y = data[fcn_subindices[1]]
+
+        H, xedges, yedges = np.histogram2d(x, y, bins=bins)
+        if density:
+            Z = H / (H.sum() * np.outer(np.diff(xedges), np.diff(yedges)))
+        else:
+            Z = H
 
         #PDF CDF
-        fig0 = plt.figure(thread_time_ns())
+        fig0 = plt.figure(thread_time_ns(), figsize=(8, 7), layout="constrained")
+        gs = fig0.add_gridspec(2, 3, width_ratios=(4, 1, 0.15), height_ratios=(1, 4))
+        ax = fig0.add_subplot(gs[1, 0])
+        ax_hx = fig0.add_subplot(gs[0, 0], sharex=ax)
+        ax_hy = fig0.add_subplot(gs[1, 1], sharey=ax)
+        cax = fig0.add_subplot(gs[1, 2])
 
-        raise NotImplementedError()
+        # Heatmap
+        mesh = ax.pcolormesh(xedges, yedges, Z.T, cmap="viridis", shading="flat")
+        cb = fig0.colorbar(mesh, cax=cax)
+        cb.set_label(cbarlabel)
+
+        # Iso-lines
+        xc = (xedges[:-1] + xedges[1:]) / 2.0
+        yc = (yedges[:-1] + yedges[1:]) / 2.0
+        if p_contours is not None:            
+            order = np.argsort(Z.ravel())[::-1]
+            Z_sorted = Z.ravel()[order]
+            cum = np.cumsum(H.ravel()[order]) / H.sum()
+            lvl_labels = {}
+            for p in p_contours:
+                if not (0.0 < p < 1.0):
+                    raise ValueError("values of 'p_contours' must --> 0 < p < 1")
+                idx = min(int(np.searchsorted(cum, p)), len(Z_sorted) - 1)
+                lvl_labels.setdefault(float(Z_sorted[idx]), []).append(f"{p:g}")
+            lvls = sorted(lvl_labels)
+            cs = ax.contour(xc, yc, Z.T, levels=lvls, colors=contour_color, linewidths=1.0)
+            ax.clabel(cs, fmt={l: "p = " + ", ".join(lvl_labels[l]) for l in lvls}, fontsize=8)
+        elif levels:
+            if np.isscalar(levels):                
+                lv = MaxNLocator(int(levels) + 1).tick_values(0.0, Z.max())
+                levels = lv[(lv > 0.0) & (lv < Z.max())]
+            cs = ax.contour(xc, yc, Z.T, levels=levels, colors=contour_color, linewidths=0.8)
+            cb.add_lines(cs)
+
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel(ylabel)
+
+        hx, _ = np.histogram(x, bins=xedges, density=density)
+        hy, _ = np.histogram(y, bins=yedges, density=density)
+        color = plt.get_cmap("viridis")(0.35)
+        ax_hx.stairs(hx, xedges, fill=True, color=color, alpha=0.6)
+        ax_hx.stairs(hx, xedges, color=color, linewidth=1)
+        ax_hy.stairs(hy, yedges, orientation="horizontal", fill=True, color=color, alpha=0.6)
+        ax_hy.stairs(hy, yedges, orientation="horizontal", color=color, linewidth=1)
+        ax_hx.tick_params(labelbottom=False)
+        ax_hy.tick_params(labelleft=False)
+        ax_hx.set_ylabel(histlabel)
+        ax_hy.set_xlabel(histlabel)
+        ax_hx.grid()
+        ax_hy.grid()
+        ax_hx.set_title(title)
+
+        plt.show(block=block)
+        return fig0, ax, ax_hx, ax_hy, cax
