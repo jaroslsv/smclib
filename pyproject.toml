@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "smclib"
-version = "0.1.1"
-description = "A library for simple numpy based Monte-Carlo simulations"
+version = "1.0.0"
+description = "A library for simple Monte-Carlo simulations"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.14"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [
