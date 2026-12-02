@@ -4,6 +4,11 @@ import matplotlib.pyplot as plt
 
 rng = np.random.RandomState(0)
 
+### TEST 0
+a = np.linspace(-5,10,19)
+b = 5.314
+res = smc.__getIndexInListFromValue__(b,a)
+
 ### TEST 1
 tmp0 = smc.dist_uniform(-10,10,rng)
 tmp0.distribute(100000)
@@ -27,37 +32,35 @@ plt.grid()
 plt.show()
 
 ### TEST 3
-def fcn1(a,b,c,d):
-    return a+b+c
+def fcn0(a,b,c,d):
+    return np.abs(a)*d+c*b+(a-c)**2
 
-def fcn2(a,b,c,d):
+def fcn1(a,b,c,d):
     return np.array([
         a-b/c+d,
         c*d+a, 
         a+b+c+d
     ])
 
-def fcn3(a,b,c,d):
+def fcn2(a,b,c,d):
     return np.linalg.norm(np.array([a-c,b-d]),ord=2,axis=0)
 
 rng = np.random.RandomState(0)
 
-sim = smc.MCSim([fcn1, fcn2, fcn3], int(2e5))
+sim = smc.MCSim([fcn0, fcn1, fcn2], int(20e5))
 sim.addDistribution(smc.dist_uniform_points_in_circle(0.1,rng,(0,0),"Pts 1")) # a,b
 sim.addDistribution(smc.dist_uniform_points_in_circle(0.1,rng,(0,5),"Pts 2")) # c,d
 sim.simulate()
-sim.computePDF_CDF()
+sim.computePDF_CDF(bins=300)
+
+p=0.75
+idx = 0
+ret = sim.getStatsPDF_1D(p, idx)
+print(f"min = {ret[0]}")
+print(f"max = {ret[1]}")
+print(f"mean= {ret[2]}")
+print(f"medi= {ret[3]}")
+
+sim.plotPDF_CDF_1D_Data(fcn_indices=[idx], title="El Titel", p_intervall=p, xlabel="x-axis",ylabelPDF="PDF / Counts", ylabelCDF="CDF")
 
 pass
-exit()
-
-edges, pdf, cdf = smc.PDF_CDF.getPDF_CDF(sim.results[2])
-plt.subplot(1,2,1)
-plt.stairs(values=pdf, edges=edges)
-plt.title("PDF")
-
-plt.subplot(1,2,2)
-plt.stairs(values=cdf, edges=edges)
-plt.title("CDF")
-
-plt.show()

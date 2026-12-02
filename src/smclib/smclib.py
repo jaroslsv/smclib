@@ -8,6 +8,18 @@ import numpy as np
 import matplotlib.pyplot as plt
 from time import thread_time_ns
 
+def __getIndexInListFromValue__(value, arr:np.ndarray):
+    # 'arr' must fullfill --> arr[0] <= arr[1] <= ... <= arr[n]
+    lower, higher = arr[0], arr[1]
+    for i in range(len(arr)-1):
+        if arr[i] <= value and value <= arr[i+1]:
+            if np.abs(value - arr[i]) <= np.abs(value - arr[i+1]):
+                return i
+            else:
+                return i+1
+    return None
+
+
 def uniform_pts_in_circle(d:float,N:int,rng:np.random.RandomState):
     if d==0:
         return np.zeros((N, 2))
@@ -72,6 +84,7 @@ class MCSim:
         self.stats_PDF = []
         self.stats_CDF = []
         self.stats_bin_edges = []
+        self.stats_bin_middle_pts = [] # one element less than _bin_edges
 
     def addDistribution(self, d:Distribution):
         self.distributions.append(d)
@@ -99,40 +112,140 @@ class MCSim:
         pdf, bin_edges = np.histogram(data,bins=bins)
         cdf = np.cumsum(pdf)
         cdf = cdf / np.max(cdf)
-        return bin_edges, pdf, cdf
+        bin_middle_pts = (bin_edges[:-1] + bin_edges[1:])/2.0
+        return (bin_middle_pts, bin_edges, pdf, cdf)
 
     def computePDF_CDF(self,bins=100):
+        self.stats_bin_middle_pts.clear()
         self.stats_bin_edges.clear()
         self.stats_PDF.clear()
         self.stats_CDF.clear()
 
         for entry in self.results:
-            print(len(entry.shape))
+            #print(len(entry.shape))
             if len(entry.shape) == 1:
-                b,p,c = self.getPDF_CDF(entry,bins=bins)
+                bm,b,p,c = self.getPDF_CDF(entry,bins=bins)
+                self.stats_bin_middle_pts.append(bm)
                 self.stats_bin_edges.append(b)
                 self.stats_PDF.append(p)
                 self.stats_CDF.append(c)
             elif len(entry.shape) == 2:
+                tmp_bm = []
                 tmp_b = []
                 tmp_p = []
                 tmp_c = []
                 for i in range(len(entry)):
-                    b,p,c = self.getPDF_CDF(entry[i],bins=bins)
+                    bm,b,p,c = self.getPDF_CDF(entry[i],bins=bins)
+                    tmp_bm.append(bm)
                     tmp_b.append(b)
                     tmp_p.append(p)
                     tmp_c.append(c)                    
+                self.stats_bin_middle_pts.append(np.array(tmp_bm))
                 self.stats_bin_edges.append(np.array(tmp_b))
                 self.stats_PDF.append(np.array(tmp_p))
                 self.stats_CDF.append(np.array(tmp_c))
             else:
                 raise TypeError("Dimensions must be eiter '(n,)' or '(n,m)'")
 
-    def plotPDF_CDF(self, indices=[]):
-        plt.figure(thread_time_ns())
+    def getValueForP_1D(self,p,fcn_index:int):
+        # 0 <= p <= 1
+        # p as 'float' or 'nd.ndarray'
+        return np.interp(p, self.stats_CDF[fcn_index], self.stats_bin_middle_pts[fcn_index])
+
+    def getStatsPDF_1D(self,p,fcn_index:int):
+        # p as 'float' 0 <= p <= 1 OR as tuple (float, float)
+        # min, max, mean, median
+        lo, hi = None, None
+        if type(p) == float:
+            if 0.0 < p and p <= 1.0:
+                lo = (1.0 - p) / 2.0
+                hi = 1.0 - lo
+            else:
+                raise ValueError("'p' must be --> 0 < p <= 1")
+        elif type(p) == tuple:
+            if len(p) == 2:
+                lo, hi = p
+            else:
+                raise("You must provide a tuple of exactly 2 floats")
+        else:
+            raise TypeError("'p' must be float or tuple (lo, hi)")
+
+        lo_idx = __getIndexInListFromValue__(lo, self.stats_CDF[fcn_index])
+        hi_idx = __getIndexInListFromValue__(hi, self.stats_CDF[fcn_index])
+
+        r_min = self.stats_bin_middle_pts[fcn_index][lo_idx]
+        r_max = self.stats_bin_middle_pts[fcn_index][hi_idx]
+        r_mean = np.mean(self.results[fcn_index][lo_idx:hi_idx])
+        r_median = np.median(self.results[fcn_index][lo_idx:hi_idx])
+
+        return r_min, r_max, r_mean, r_median
+
+        
+
+    def plotPDF_CDF_1D_Data(self, fcn_indices=[], xlabel="", ylabelPDF="", ylabelCDF="",title="", p_intervall = None, block=True):
+        # results of function must be scalar nd.array e.g. (n,)
+        if len(fcn_indices) < 1:
+            raise ValueError("'indices' must not be emtpy")
+
+        p_lower, p_upper = None, None
+        # p_intervall:
+        # --> None : nothing happens
+        # --> (a,b): user defined probability intervall, 0 <= a < b <= 1
+        # --> a:float : 0 < a < 1, calculate and set intervall symmetrically
+        if type(p_intervall) == tuple:
+            if len(p_intervall) == 2:
+                p_lower, p_upper = p_intervall
+            else:
+                raise IndexError("")
+        elif type(p_intervall) == float:
+            if 0.0 < p_intervall and p_intervall < 1.0:
+                p_lower = (1.0 - p_intervall) / 2.0
+                p_upper = 1.0 - p_lower
+        
+        plt.figure(thread_time_ns())        
         plt.subplot(2,1,1)
+        plt.title(title)
+        for c,i in enumerate(fcn_indices):
+            plt.stairs(values=self.stats_PDF[i],edges=self.stats_bin_edges[i],linewidth=1)
+            if p_lower != None:
+                lo, hi = self.getValueForP_1D([p_lower, p_upper], i)              
+                fill_between_x = np.linspace(lo,hi,2*len(self.stats_PDF[i]))
+                fill_between_y = np.interp(fill_between_x,self.stats_bin_middle_pts[i],self.stats_PDF[i])
+                plt.fill_between(fill_between_x,fill_between_y,alpha=0.2,hatch="x")
+
+        plt.xlabel(xlabel)
+        plt.ylabel(ylabelPDF)
+        plt.grid()
+
+        plt.subplot(2,1,2)
+        for c,i in enumerate(fcn_indices):
+            plt.stairs(values=self.stats_CDF[i],edges=self.stats_bin_edges[i],linewidth=1)
+            ## not sure whether to add intervalls for CDF
+            #if p_lower != None: 
+            #    lo = np.interp(p_lower, self.stats_CDF[i], self.stats_bin_middle_pts[i])
+            #    hi = np.interp(p_upper, self.stats_CDF[i], self.stats_bin_middle_pts[i])
+            #    fill_between_x = np.linspace(lo,hi,2*len(self.stats_CDF[i]))
+            #    fill_between_y = np.interp(fill_between_x,self.stats_bin_middle_pts[i],self.stats_CDF[i])
+            #    plt.fill_between(fill_between_x,fill_between_y,alpha=0.3,hatch="/")
+        plt.xlabel(xlabel)
+        plt.ylabel(ylabelCDF)
+        plt.grid()
+
+        plt.show(block=block)
+
+    def plotPDF_CDF_2D_Data(self, fcn_index:int, fcn_subindices=[]):
+        if len(fcn_subindices) != 2:
+            raise ValueError("for 2D-data exactly 2 'fcn_subindices' are needed")   
+
+        #PDF CDF
+        fig0 = plt.figure(thread_time_ns())
+
+        raise NotImplementedError()
 
 
+#####################################
+### DELETE LOWER PART IF FINISHED ###
+#####################################
 
 class __parameter__:
     def __init__(self,groundValue:float,lowerTol:float,upperTol:float):
