@@ -16,5 +16,9 @@ authors = [
 keywords = ["Monte-Carlo", "Simulation", "numpy", "Python"]
 dependencies = [
     "numpy",
+    "scipy",
     "matplotlib",
 ]
+
+[project.urls]
+Homepage = "https://github.com/jaroslsv/smclib"
