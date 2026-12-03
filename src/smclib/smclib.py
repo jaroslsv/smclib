@@ -197,10 +197,16 @@ class MCSim:
             else:
                 raise TypeError("Dimensions must be eiter '(n,)' or '(n,m)'")
 
-    def getValueForP_1D(self,p,fcn_index:int):
-        # 0 <= p <= 1
-        # p as 'float' or 'nd.ndarray'
+    def getValueForCDF_P_1D(self,p,fcn_index:int):
+        # 0 <= p <= 1 --> from CDF
+        # p as 'float' or 'np.ndarray'
         return np.quantile(self.results[fcn_index], p)
+
+    def getCDF_PForValue_1D(self, value, fcn_index:int):
+        # value as 'float' or 'np.ndarray'
+        # inverse function to 'getValueForP_1D'
+        r = np.sort(self.results[fcn_index])
+        return np.searchsorted(r, value, side="right") / len(r)
 
     def getStatsPDF_1D(self,p,fcn_index:int):
         # p as 'float' 0 <= p <= 1 OR as tuple (float, float)
@@ -248,7 +254,7 @@ class MCSim:
         for c,i in enumerate(fcn_indices):
             plt.stairs(values=self.stats_PDF[i],edges=self.stats_bin_edges[i],linewidth=1)
             if p_lower != None:
-                lo, hi = self.getValueForP_1D([p_lower, p_upper], i)              
+                lo, hi = self.getValueForCDF_P_1D([p_lower, p_upper], i)              
                 fill_between_x = np.linspace(lo,hi,2*len(self.stats_PDF[i]))
                 fill_between_y = np.interp(fill_between_x,self.stats_bin_middle_pts[i],self.stats_PDF[i])
                 plt.fill_between(fill_between_x,fill_between_y,alpha=0.2,hatch="x")
