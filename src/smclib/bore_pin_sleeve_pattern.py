@@ -1,3 +1,15 @@
+"""
+Assemblability analysis of bore/pin/sleeve patterns
+
+Determines, for each Monte-Carlo sample, the relative position of two parts
+(rotation and translation) that maximises the smallest clearance of all
+pin/bore and sleeve connections.
+
+NOTE: This module is currently not documented. Documentation with an
+illustrative example will follow. It is only indirectly related to the core
+library smclib, but is of general relevance for mechanical engineering.
+"""
+
 import numpy as np
 import scipy.optimize as spo
 import multiprocessing as MP

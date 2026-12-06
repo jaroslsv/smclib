@@ -8,7 +8,7 @@ Assume you have a resistor network that follows this equation:
 R_total = R1 + 1/(1/R2 + 1/R3) + 1/(2/R4)
 
 Because you want to use normed parts you need to know
-which tolerances you really need.
+which tolerances really are required.
 
 """   
 
@@ -23,6 +23,7 @@ R4b = 47 #ohm
 base = np.array([R1b, R2b, R3b, R4b])
 
 # tolerance classes (+/-) & relative cost of resistor type
+# (only as example, not real values)
 tol_cost_table = {
     0.01 : 10,
     0.05 : 3,
@@ -54,7 +55,6 @@ for k, entry in enumerate(testMatrix):
     for i in range(len(base)):
         sim.updateDistribution(i, smc.dist_uniform(base[i]*(1-entry[i]),base[i]*(1+entry[i]),rng))
     sim.simulate()
-    sim.computePDF_CDF(bins=200)
     mi, ma, mu, med = sim.getStatsPDF_1D(p=0.90, fcn_index=0)
 
     width.append(ma-mi)
@@ -69,8 +69,8 @@ for i in range(len(testMatrix)):
     print(f"total rel. cost * width: {(sum_of_rel_costs[i]*width[i]):.1f}, tols={testMatrix[i]}")
 
 """
-One can see that the cheapest solution is not necessarily the
-most impreciese and that the most preciese solution is only
-twice as precise as the cheapest solution but is 4x
-more expensive
+16 of 81 combinations fulfil the requirement (90 %-width <= 5 ohm).
+The cheapest one (5/1/5/5 %, cost 19) is not the least precise one.
+The most precise one (1/1/1/1 %) is ca. 3.4x more precise
+but ca. 2.1x more expensive.
 """
