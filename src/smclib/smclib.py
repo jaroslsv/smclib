@@ -32,6 +32,12 @@ def __getIndexInListFromValue__(value, arr:np.ndarray):
                 return i+1
     return None
 
+def createTestMatrix(N:int, v:list):
+    # N --> number of candidates
+    # v --> values for candidates
+    b = len(v)
+    return [[v[(j // b**i) % b] for j in range(b**N)] for i in range(N)]
+
 def uniform_pts_in_circle(d:float,N:int,rng:np.random.RandomState):
     if d==0:
         return np.zeros((N, 2))
