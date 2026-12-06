@@ -62,13 +62,7 @@ The price is computing time and the need to know the input distributions (see [L
 ### Dependent variables are allowed
  
 Inputs do **not** have to be statistically independent. Many analytical methods (e.g. RSS) require independent inputs or at least a known covariance matrix and a linear model. Monte Carlo only needs to be able to *draw* samples — and samples can be drawn jointly, with any dependency built in.
- 
-Example: parts from a CNC machine that is measured in-process and corrected accordingly. The dimensions of these parts are not independent: they share the current state of the machine (tool wear, thermal drift, last correction), and each correction depends on the parts measured before. Such a process can be described directly as a sampling rule — draw the machine state, then the parts produced in that state — without deriving the joint distribution analytically.
- 
-The effect can be large: in the pin connection of the [quick start](#quick-start), if both bore spacings share a common machine offset (correlation ≈ 0.94) instead of scattering independently, the probability of interference drops from ≈ 64 % to ≈ 3 % — with identical tolerance zones.
- 
-In `smclib`, dependent inputs are modelled with a custom `Distribution` that returns several rows at once (shape `(k, shots)`).
- 
+  
 ---
  
 ## Installation
