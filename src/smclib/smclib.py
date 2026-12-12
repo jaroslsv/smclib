@@ -8,8 +8,9 @@ import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.ticker import MaxNLocator
 from time import thread_time_ns
+from math import isclose
 
-def __getSymBoundsFromP__(p:float):
+def _getSymBoundsFromP(p:float):
     # p := [0, 1]
     # returns --> tuple
     if 0.0 <= p and p <= 1.0:
@@ -17,7 +18,7 @@ def __getSymBoundsFromP__(p:float):
     else:
         raise ValueError("'p' must --> 0 <= p <= 1")
 
-def __getIndexInListFromValue__(value, arr:np.ndarray):
+def _getIndexInListFromValue(value, arr:np.ndarray):
     # 'arr' must fullfill --> arr[0] <= arr[1] <= ... <= arr[n]
     if value <= np.min(arr):
         return 0
@@ -33,14 +34,35 @@ def __getIndexInListFromValue__(value, arr:np.ndarray):
     return None
 
 def createTestMatrix(N:int, v:list):
-    # N --> number of candidates
-    # v --> values for candidates
+    """
+    Creates a matrix of all possible combinations of values in 'v' for 'N' candidates.
+    Each row of the matrix corresponds to a candidate, and each column corresponds to a value from 'v'. The resulting matrix has shape (N, len(v)**N).
+    
+    :param N: Number of candidates
+    :type N: int
+    :param v: List of values for candidates
+    :type v: list
+    """
+    
     b = len(v)
     return [[v[(j // b**i) % b] for j in range(b**N)] for i in range(N)]
 
-def uniform_pts_in_circle(d:float,N:int,rng:np.random.RandomState):
-    if d==0:
+def uniform_pts_in_circle(d:float,N:int,rng:np.random.Generator):
+    """
+    Creates N points uniformly distributed in a circle with diameter d.
+    
+    :param d: Diameter of the circle
+    :type d: float
+    :param N: Number of points to generate
+    :type N: int
+    :param rng: Random number generator
+    :type rng: np.random.Generator
+    """
+    if isclose(d,0.0):
         return np.zeros((N, 2))
+
+    if d < 0.0:
+        raise ValueError("diameter must be positive")
         
     r = rng.triangular(left=0, mode=d/2, right=d/2,size=N)
     angles = rng.uniform(0,2*np.pi,N)
@@ -49,7 +71,7 @@ def uniform_pts_in_circle(d:float,N:int,rng:np.random.RandomState):
     return np.array([x,y]).transpose()
 
 class Distribution:
-    def __init__(self,rng:np.random.RandomState,name:str):
+    def __init__(self,rng:np.random.Generator,name:str):
         self.distribution = None
         self.rng = rng
         self.name = name
@@ -59,7 +81,7 @@ class Distribution:
         raise NotImplementedError("Subclasses must implement this method")
 
 class dist_uniform(Distribution):
-    def __init__(self,lower_limit:float, upper_limit:float, rng:np.random.RandomState, name:str=None):
+    def __init__(self,lower_limit:float, upper_limit:float, rng:np.random.Generator, name:str=None):
         super().__init__(rng=rng,name=name)
         if lower_limit > upper_limit:
             raise Exception("lower_limit must be smaller than upper_limit")
@@ -70,7 +92,7 @@ class dist_uniform(Distribution):
         self.distribution = self.rng.uniform(self.lower_limit,self.upper_limit,shots)
 
 class dist_normal(Distribution):
-    def __init__(self, mean:float, sigma:float, rng:np.random.RandomState, name:str=None):
+    def __init__(self, mean:float, sigma:float, rng:np.random.Generator, name:str=None):
         super().__init__(rng=rng,name=name)
         self.mean = mean
         self.sigma = sigma
@@ -79,7 +101,7 @@ class dist_normal(Distribution):
         self.distribution = self.rng.normal(self.mean, self.sigma, shots)
 
 class dist_uniform_points_in_circle(Distribution):
-    def __init__(self, diameter:float, rng:np.random.RandomState, zero=(0.0,0.0), name:str=None):
+    def __init__(self, diameter:float, rng:np.random.Generator, zero=(0.0,0.0), name:str=None):
         super().__init__(rng,name=name)
         self.diameter = diameter
         self.x, self.y = None, None
@@ -92,6 +114,14 @@ class dist_uniform_points_in_circle(Distribution):
 
 class MCSim:
     def __init__(self,fcns:list, shots:int):
+        """
+        Creates a Monte-Carlo Simulation object with the specified functions and number of shots.
+        
+        :param fcns: List of functions to simulate
+        :type fcns: list
+        :param shots: Number of shots for the simulation
+        :type shots: int
+        """
         self.shots = shots
         self.functions = fcns # fcn(a_1, a_2, ... , a_n)
 
@@ -105,12 +135,27 @@ class MCSim:
         self.stats_bin_middle_pts = [] # one element less than _bin_edges
 
     def addDistribution(self, d:Distribution):
+        """
+        Adds a distribution to the list of distributions for the simulation. The order of distributions corresponds to the order of function arguments.
+        
+        :param d: Distribution object to add
+        :type d: Distribution
+        """
         self.distributions.append(d)
 
     def updateDistribution(self, index:int, d:Distribution):
+        """
+        updates an existing distribution at the specified index with a new distribution. The index corresponds to the order of function arguments.
+        
+        :param index: Index of the distribution to update
+        :type index: int
+        :param d: New distribution object
+        :type d: Distribution
+        """
         self.distributions[index] = d
 
     def simulate(self, N=None, append=False):
+        
         # N != None --> override self.shots
         if not append:
             self.distributed_values.clear()
@@ -219,7 +264,7 @@ class MCSim:
         # min, max, mean, median
         lo, hi = None, None
         if isinstance(p, float):
-            lo, hi = __getSymBoundsFromP__(p)
+            lo, hi = _getSymBoundsFromP(p)
         elif isinstance(p, tuple):
             if len(p) == 2:
                 lo, hi = p
@@ -252,7 +297,7 @@ class MCSim:
             else:
                 raise IndexError("")
         elif type(p_intervall) == float:
-            p_lower, p_upper = __getSymBoundsFromP__(p_intervall)            
+            p_lower, p_upper = _getSymBoundsFromP(p_intervall)            
         
         plt.figure(thread_time_ns())        
         plt.subplot(2,1,1)

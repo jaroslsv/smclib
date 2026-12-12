@@ -19,7 +19,7 @@ def fcn(x0, y0, L1, L2, a, b):
     b = np.deg2rad(b)
     return np.array([x0, y0]) + np.array([L1*np.cos(a), L1*np.sin(a)]) + np.array([L2*np.cos(a+b), L2*np.sin(a+b)])
 
-rng = np.random.RandomState(0)
+rng = np.random.default_rng(0)
 sim = smc.MCSim([fcn],int(1e7))
 sim.addDistribution(smc.dist_uniform_points_in_circle(0.01,rng)) # x0, y0
 sim.addDistribution(smc.dist_uniform(0.5-0.01,0.5+0.01,rng)) # L1

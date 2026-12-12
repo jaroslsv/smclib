@@ -5,8 +5,7 @@ from .smclib import (
     dist_normal,
     dist_uniform_points_in_circle,
     uniform_pts_in_circle,
-    createTestMatrix,
-    estimateMininumN_1D
+    createTestMatrix
 )
 
 __version__ = "1.0.0"
@@ -18,6 +17,5 @@ __all__ = [
     "dist_normal",
     "dist_uniform_points_in_circle",
     "uniform_pts_in_circle",
-    "createTestMatrix",
-    "estimateMininumN_1D"
+    "createTestMatrix"
 ]

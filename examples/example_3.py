@@ -38,7 +38,7 @@ testMatrix = np.array(smc.createTestMatrix(4,
 
 
 # Goal: minimize 90%-deviation and minimise costs
-rng = np.random.RandomState(0)
+rng = np.random.default_rng(0)
 
 sim = smc.MCSim([R], int(5e4))
 sim.addDistribution(smc.dist_uniform(R1b,R1b,rng))

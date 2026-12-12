@@ -39,7 +39,7 @@ def gap(d11,d12,L1,
     return 0.5*(d11+d21+d22+d12)-d31-d32-np.abs(L1-L2)
 
 # Create RandomState object
-rng = np.random.RandomState(0)
+rng = np.random.default_rng(0)
 
 # Set up Monte-Carlo Simulation object
 sim = smc.MCSim([gap],int(1e6))

@@ -69,7 +69,7 @@ def worker2(params:list):
     return results
 
 class Pair:
-    def __init__(self, d0:tuple, d1:tuple, d3:tuple, r0_pos:np.ndarray, r0_tol:float, r1_pos:np.ndarray, r1_tol:float, N:int, ctype:int, rng:np.random.RandomState) -> None:
+    def __init__(self, d0:tuple, d1:tuple, d3:tuple, r0_pos:np.ndarray, r0_tol:float, r1_pos:np.ndarray, r1_tol:float, N:int, ctype:int, rng:np.random.Generator) -> None:
         self.d0 = rng.uniform(d0[0], d0[1], N)
         self.d1 = rng.uniform(d1[0], d1[1], N)
         self.r0 = r0_pos + uniform_pts_in_circle(r0_tol,N, rng)
@@ -113,7 +113,7 @@ class Pattern:
 
 
 if __name__ == "__main__":
-    rng = np.random.RandomState(seed=0)
+    rng = np.random.default_rng(0)
     N = 10000
 
     d_pin = (4-0.008,   4) # 4h6-Pin
