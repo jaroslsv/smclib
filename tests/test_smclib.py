@@ -2,8 +2,7 @@ import numpy as np
 import pytest
 import smclib as smc
 
-N = 5
-seeds = np.random.default_rng().integers(0, 2**32-1, size=N)
+seeds = [0,1,2,3,4]
 
 @pytest.mark.parametrize("seed", seeds)
 def test_worst_best_mean_from_uniform_dists(seed):   
@@ -68,7 +67,6 @@ def test_uniform_pts_in_circle(seed):
     print(f"Radial distribution difference: {tmp} of {N_points} points --> uneven = {(100*tmp/N_points)}%")
     assert tmp <= N_points * rtol
 
-
     # points evenly distributed #2
     # comparing number of pts in quadrants
     pts_q12 = np.sum(np.where(dist.distribution[1] >= 0, 1, 0))
@@ -84,7 +82,7 @@ def test_distributions_updateFunction_statistics(seed):
     atol = 0.001
     fcn = lambda a : a
 
-    sim = smc.MCSim([fcn],int(1e7))
+    sim = smc.MCSim([fcn],int(15e6))
     sim.addDistribution(smc.dist_uniform(-1,+1,np.random.default_rng(seed)))
     sim.simulate()
 
@@ -113,3 +111,89 @@ def test_distributions_updateFunction_statistics(seed):
     assert np.isclose(ma,+1,atol=atol)
     assert np.isclose(mu,0.0,atol=atol)
     assert np.isclose(md,0.0,atol=atol)
+
+def test_TestMatrix1():
+    N = 2
+    v = ['a', 'b']
+
+    # Result must be
+    res = [        
+        ['a', 'b', 'a', 'b'],
+        ['a', 'a', 'b', 'b']
+    ]
+
+    ret = smc.createTestMatrix(N,v)
+    assert res == ret
+
+def test_TestMatrix2():
+    N = 2
+    v = ['a', 'b', 'c']
+
+    # Result must be
+    res = [        
+        ['a', 'b', 'c', 'a', 'b', 'c', 'a', 'b', 'c'],
+        ['a', 'a', 'a', 'b', 'b', 'b', 'c', 'c', 'c']
+    ]
+
+    ret = smc.createTestMatrix(N,v)
+    assert res == ret
+
+def test_TestMatrix3():
+    N = 3
+    v = ['a', 'b']
+
+    # Result must be
+    res = [
+        ['a', 'b', 'a', 'b', 'a', 'b', 'a', 'b'],
+        ['a', 'a', 'b', 'b', 'a', 'a', 'b', 'b'],
+        ['a', 'a', 'a', 'a', 'b', 'b', 'b', 'b']    
+    ]
+
+    ret = smc.createTestMatrix(N,v)    
+    assert res == ret
+
+@pytest.mark.parametrize("seed", seeds)
+def test_simulate_append(seed):
+    def fcn1(a,b,c,d):
+        return np.array([a,b,c,d])
+
+    def fcn2(a,b,c,d):
+        return a+b*c+d
+
+    rng1 = np.random.default_rng(seed)            
+    rng2 = np.random.default_rng(seed)            
+    rng3 = np.random.default_rng(seed)            
+    rng4 = np.random.default_rng(seed)
+    rng5 = np.random.default_rng(seed)
+    rng6 = np.random.default_rng(seed)
+    rng7 = np.random.default_rng(seed)
+    rng8 = np.random.default_rng(seed)
+
+    S = smc.MCSim([fcn1, fcn2],0)
+    S.addDistribution(smc.dist_uniform(0,5,rng1))
+    S.addDistribution(smc.dist_uniform(2,5,rng2))
+    S.addDistribution(smc.dist_uniform(1,5,rng3))
+    S.addDistribution(smc.dist_uniform(-10,5,rng4))
+    S.simulate_and_append(1)
+    S.simulate_and_append(9)
+    S.simulate_and_append(10)
+    S.simulate_and_append(80)
+    S.simulate_and_append(900)
+    assert S.shots == 1000
+
+    Q = smc.MCSim([fcn1, fcn2], 1000)
+    Q.addDistribution(smc.dist_uniform(0,5,rng5))
+    Q.addDistribution(smc.dist_uniform(2,5,rng6))
+    Q.addDistribution(smc.dist_uniform(1,5,rng7))
+    Q.addDistribution(smc.dist_uniform(-10,5,rng8))
+    Q.simulate()
+
+    assert not (False in np.concatenate([
+        np.isclose(S.results[i], Q.results[i]).ravel()
+        for i in range(len(S.results))
+    ]))
+
+    assert not (False in np.concatenate([
+        np.isclose(S.distributed_values[i], Q.distributed_values[i]).ravel()
+        for i in range(len(S.distributed_values))
+    ]))

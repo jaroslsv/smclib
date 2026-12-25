@@ -27,7 +27,6 @@ The library knows nothing about the meaning of the function, so it is **not limi
 | Measurement / metrology | What is the uncertainty of a quantity derived from several measured values? |
 | Process engineering | How do variations in raw material and process parameters affect product quality? |
 | Physics / simulation | How sensitive is a model result to uncertain parameters? |
-| Finance / planning | What is the distribution of total project cost or duration if individual items are uncertain? |
  
 The examples in this repository come from mechanics and electronics (assembly, kinematics, resistor network) because tolerance analysis is the original motivation.
  
@@ -50,9 +49,7 @@ The Monte-Carlo method is the most general method for propagating uncertainties.
 | strongly non-linear | only if monotonic | ✗ approximation error | ✓ |
 | kinks, e.g. `abs()`, `max()` | only if monotonic | ✗ not differentiable | ✓ |
 | jumps, case distinctions, `if` | ✗ | ✗ | ✓ |
-| many inputs (high dimension) | ✓ very conservative | ✓ | ✓ |
 | non-normal input distributions | – | ✗ | ✓ |
-| dependent (correlated) inputs | ignored | only via covariances | ✓ |
 | result | bounds | standard deviation | **full distribution** |
  
 The statistical error of a Monte-Carlo estimate decreases with $1/\sqrt{N}$ — **independent of the number of inputs**. This is why the method remains practicable in high dimensions where grid-based methods fail. It is also the reference method of the metrology standard for uncertainty propagation, JCGM 101:2008 (GUM Supplement 1), for cases where linearisation is inadequate.

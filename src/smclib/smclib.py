@@ -61,8 +61,9 @@ class Distribution:
         self.rng = rng
         self.name = name
 
-    def distribute(self,shots:int)->np.ndarray:
+    def distribute(self,shots:int)->None:
         # left empty on purpose --> after inheritance
+        # this method must override 'self.distribution' with np.ndarray
         raise NotImplementedError("Subclasses must implement this method")
 
 class dist_uniform(Distribution):
@@ -88,8 +89,7 @@ class dist_normal(Distribution):
 class dist_uniform_points_in_circle(Distribution):
     def __init__(self, diameter:float, rng:np.random.Generator, zero=(0.0,0.0), name:str=None):
         super().__init__(rng,name=name)
-        self.diameter = diameter
-        self.x, self.y = None, None
+        self.diameter = diameter        
         self.zero = zero
 
     def distribute(self, shots:int)->None:
@@ -110,9 +110,9 @@ class MCSim:
         self.shots = shots
         self.functions = fcns # fcn(a_1, a_2, ... , a_n)
 
-        self.distributions = [] # inputs
-        self.distributed_values = [] # outputs
-        self.results = [] # returned values from functions
+        self.distributions = [] # Distribution objects
+        self.distributed_values = [] # inputs
+        self.results = [] # outputs, returned values from functions
 
         self.stats_PDF = []
         self.stats_CDF = []
@@ -139,61 +139,63 @@ class MCSim:
         """
         self.distributions[index] = d
 
-    def simulate(self, N=None, append=False):
-        
-        # N != None --> override self.shots
-        if not append:
-            self.distributed_values.clear()
-            self.results.clear()
-
+    def __clear__(self):
+        self.distributed_values.clear()
+        self.results.clear()
         self.stats_bin_edges.clear()
         self.stats_bin_middle_pts.clear()
         self.stats_CDF.clear()
         self.stats_PDF.clear()
 
-        # distribute
+    def simulate(self, N=None):
+        self.__clear__()           
+                
+        ## distribute
         for dist in self.distributions:
             if not (N == None):
                 if N > 0:
                     self.shots = int(N)
-            dist.distribute(self.shots)
+            dist.distribute(self.shots)             
+                
+        ## initialise list  
+        for dist in self.distributions:
+            if len(np.shape(dist.distribution)) > 1:
+                for j in range(np.shape(dist.distribution)[0]):
+                    self.distributed_values.append(dist.distribution[j])
+            else:
+                self.distributed_values.append(dist.distribution)            
+                
+        ## apply values to function        
+        for fcn in self.functions:
+            self.results.append(fcn(*self.distributed_values))            
 
-        # initalise list
-        if self.distributed_values == []:
-            for dist in self.distributions:
-                if len(np.shape(dist.distribution)) > 1:
-                    for j in range(np.shape(dist.distribution)[0]):
-                        self.distributed_values.append(dist.distribution[j])
-                else:
-                    self.distributed_values.append(dist.distribution)
+    def simulate_and_append(self, N:int):
+        if N <= 0:
+            raise ValueError("N > 0")
+        if len(self.results) == 0 or len(self.distributed_values) == 0:
+            self.simulate(N=N)
+            return None
+
+        self.stats_CDF.clear()
+        self.stats_PDF.clear()
+        self.stats_bin_edges.clear()
+        self.stats_bin_middle_pts.clear()
         
-        elif append and len(self.distributed_values) == sum(
-                np.shape(dist.distribution)[0] if np.ndim(dist.distribution) > 1 else 1
-                for dist in self.distributions):
-           
-            k = 0
-            for dist in self.distributions:
-                if len(np.shape(dist.distribution)) > 1:
-                    for j in range(np.shape(dist.distribution)[0]):
-                        self.distributed_values[k] = np.append(self.distributed_values[k], dist.distribution[j])
-                        k += 1
-                else:
-                    self.distributed_values[k] = np.append(self.distributed_values[k], dist.distribution)
-                    k += 1
+        clone = MCSim(self.functions,self.shots)
+        clone.distributions = self.distributions
+        clone.simulate(N=N)
 
-        else:
-            raise IndexError("Dimensions of input don't match current state")
+        for i in range(len(self.distributed_values)):
+            self.distributed_values[i] = np.append(self.distributed_values[i], clone.distributed_values[i])
+        
+        for i in range(len(self.results)):
+            if len(self.results[i].shape) <= 1:
+                self.results[i] = np.append(self.results[i], clone.results[i], axis=0) 
+            else:  
+                self.results[i] = np.append(self.results[i], clone.results[i], axis=1)
 
-        ## apply values to function
-        if self.results == []:
-            for fcn in self.functions:
-                self.results.append(fcn(*self.distributed_values))
-        elif append and len(self.results) == len(self.functions):
-            for i,fcn in enumerate(self.functions):
-                self.results[i] = fcn(*self.distributed_values)
-        else:
-            raise IndexError("Dimensions of input don't match current state")  
-
+        self.shots += clone.shots          
+       
     @staticmethod
     def getPDF_CDF(data:np.ndarray, bins:int=100):        
         pdf, bin_edges = np.histogram(data,bins=bins)
@@ -252,7 +254,9 @@ class MCSim:
             lo, hi = _getSymBoundsFromP(p)
         elif isinstance(p, tuple):
             if len(p) == 2:
-                lo, hi = p
+                lo, hi = p                
+                if not (0 <= lo and lo < hi and hi <= 1):
+                    raise ValueError("p must fulfil 0 <= p[0] and p[0] < p[1] and p[1] <= 1")
             else:
                 raise ValueError("You must provide a tuple of exactly 2 floats")
         else:

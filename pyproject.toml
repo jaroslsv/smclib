@@ -13,11 +13,12 @@ license-files = ["LICENSE"]
 authors = [
     {name = "Yaroslav Kovalev"}
 ]
-keywords = ["Monte-Carlo", "Simulation", "numpy", "Python"]
+keywords = ["Monte-Carlo", "Simulation", "Engineering", "Tolerance"]
 dependencies = [
     "numpy",
     "scipy",
     "matplotlib",
+    "pytest"
 ]
 
 [project.urls]
