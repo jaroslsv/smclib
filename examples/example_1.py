@@ -58,14 +58,14 @@ sim.addDistribution(smc.dist_uniform(5.0-0.008 ,5.0,rng)) # d32, index = 7
 sim.simulate()
 sim.computePDF_CDF(bins=100)
 
-confidence_intervall = 0.90
+coverage_intervall = 0.90
 index = 0
 res0 = sim.getCDF_PForValue_1D(0.0,index)
 res1 = sim.getCDF_PForValue_1D(np.min(sim.results[index]),index)
 
 print(f"Probability that there will be interference {100*(res0-res1):.1f}%")
 
-sim.plotPDF_CDF_1D_Data(fcn_indices=[0], xlabel="Gap / mm", ylabelPDF="PDF / shots", ylabelCDF="CDF", title=f"Probability distributions\nMonte-Carlo with {sim.shots} shots, with confidence intervall = {100*confidence_intervall}%\n(Distance tolerance for L1/L2 = +/- 0.05)", p_intervall=confidence_intervall)
+sim.plotPDF_CDF_1D_Data(fcn_indices=[0], xlabel="Gap / mm", ylabelPDF="PDF / shots", ylabelCDF="CDF", title=f"Probability distributions\nMonte-Carlo with {sim.shots} shots, with coverage intervall = {100*coverage_intervall}%\n(Distance tolerance for L1/L2 = +/- 0.05)", p_intervall=coverage_intervall)
 
 """
 From last example we saw that the possibility is too high

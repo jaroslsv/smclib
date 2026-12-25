@@ -1,6 +1,6 @@
 # smclib
  
-[![Python 3.14+](https://img.shields.io/badge/python-3.14+-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.13+](https://img.shields.io/badge/python-3.13+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
  
 **Simple Monte-Carlo library for uncertainty propagation and statistical tolerance analysis.**
@@ -67,7 +67,7 @@ Inputs do **not** have to be statistically independent. Many analytical methods 
  
 ## Installation
  
-Requires Python ≥ 3.14 with `numpy`, `scipy` and `matplotlib`.
+Requires Python ≥ 3.13 with `numpy`, `scipy` and `matplotlib`.
  
 ```bash
 git clone https://github.com/jaroslsv/smclib.git
