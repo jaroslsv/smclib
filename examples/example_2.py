@@ -1,6 +1,5 @@
 import smclib as smc
 import numpy as np
-import matplotlib.pyplot as plt
 
 """
 angle 'a' is absolute, angle 'b' is relative to 'a'
@@ -31,4 +30,4 @@ sim.computePDF_CDF()
 sim.plotPDF_CDF_2D_Data(0,(0,1),
                         xlabel="x / m", ylabel="y / m",
                         title="Position heatmap",p_contours=(0.5,0.9),
-                        cbarlabel="counts / m^2") 
+                        cbarlabel="counts / bin") 

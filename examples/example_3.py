@@ -36,16 +36,14 @@ testMatrix = np.array(smc.createTestMatrix(4,
                                             0.10])
             ).T
 
-
 # Goal: minimize 90%-deviation and minimise costs
 rng = np.random.default_rng(0)
 
-sim = smc.MCSim([R], int(5e4))
+sim = smc.MCSim([R], int(1e5))
 sim.addDistribution(smc.dist_uniform(R1b,R1b,rng))
 sim.addDistribution(smc.dist_uniform(R2b,R2b,rng))
 sim.addDistribution(smc.dist_uniform(R3b,R3b,rng))
 sim.addDistribution(smc.dist_uniform(R4b,R4b,rng))
-
 
 width = []
 sum_of_rel_costs = []

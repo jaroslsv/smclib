@@ -178,7 +178,7 @@ if __name__ == "__main__":
 
     plt.subplot(2,1,2)
     plt.title("CDF of min. clearance")
-    plt.plot(bins[:-1], cdf)
+    plt.plot(bins[1:], cdf)
     plt.xlabel("min. clearance / mm")
     plt.ylabel("cummulative probability")
     plt.grid()
@@ -209,7 +209,7 @@ if __name__ == "__main__":
 
     plt.subplot(2,1,2)
     plt.title("CDF of axes deviation magnet bores")
-    plt.plot(bins[:-1], cdf)
+    plt.plot(bins[1:], cdf)
     plt.xlabel("distance / mm")
     plt.ylabel("cummulative probability")
     plt.grid()

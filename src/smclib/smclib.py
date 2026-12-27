@@ -11,14 +11,21 @@ from time import thread_time_ns
 from math import isclose
 
 def getSymBoundsFromP(p:float)->tuple:
-    # p := [0, 1]
-    # returns --> tuple
+    """
+    Return the lower and upper quantile levels of a central interval.
+
+    :param p: probability [0, 1]
+    :type p: float
+    :return: (lower, upper) quantile levels, i.e. ((1 - p) / 2, p / 2 + 0.5)
+    :rtype: tuple[float, float]
+    :raises ValueError: If p is not in [0, 1].
+    """
     if 0.0 <= p and p <= 1.0:
         return ((1.0 - p) / 2.0, p / 2.0 + 0.5)
     else:
-        raise ValueError("'p' must --> 0 <= p <= 1")
+        raise ValueError("'p' must satisfy 0 <= p <= 1")
 
-def createTestMatrix(N:int, v:list):
+def createTestMatrix(N:int, v:list)->list:
     """
     Creates a matrix of all possible combinations of values in 'v' for 'N' candidates.
     Each row of the matrix corresponds to a candidate, and each column corresponds to a value from 'v'. The resulting matrix has shape (N, len(v)**N).
@@ -56,10 +63,9 @@ def uniform_pts_in_circle(d:float,N:int,rng:np.random.Generator)->np.ndarray:
     return np.array([x,y]).transpose()
 
 class Distribution:
-    def __init__(self,rng:np.random.Generator,name:str):
+    def __init__(self,rng:np.random.Generator):
         self.distribution = None
         self.rng = rng
-        self.name = name
 
     def distribute(self,shots:int)->None:
         # left empty on purpose --> after inheritance
@@ -67,8 +73,8 @@ class Distribution:
         raise NotImplementedError("Subclasses must implement this method")
 
 class dist_uniform(Distribution):
-    def __init__(self,lower_limit:float, upper_limit:float, rng:np.random.Generator, name:str=None):
-        super().__init__(rng=rng,name=name)
+    def __init__(self,lower_limit:float, upper_limit:float, rng:np.random.Generator):
+        super().__init__(rng=rng)
         if lower_limit > upper_limit:
             raise Exception("lower_limit must be smaller than upper_limit")
         self.lower_limit = lower_limit
@@ -78,8 +84,8 @@ class dist_uniform(Distribution):
         self.distribution = self.rng.uniform(self.lower_limit,self.upper_limit,shots)
 
 class dist_normal(Distribution):
-    def __init__(self, mean:float, sigma:float, rng:np.random.Generator, name:str=None):
-        super().__init__(rng=rng,name=name)
+    def __init__(self, mean:float, sigma:float, rng:np.random.Generator):
+        super().__init__(rng=rng)
         self.mean = mean
         self.sigma = sigma
 
@@ -87,8 +93,8 @@ class dist_normal(Distribution):
         self.distribution = self.rng.normal(self.mean, self.sigma, shots)
 
 class dist_uniform_points_in_circle(Distribution):
-    def __init__(self, diameter:float, rng:np.random.Generator, zero=(0.0,0.0), name:str=None):
-        super().__init__(rng,name=name)
+    def __init__(self, diameter:float, rng:np.random.Generator, zero=(0.0,0.0)):
+        super().__init__(rng)
         self.diameter = diameter        
         self.zero = zero
 
@@ -111,7 +117,7 @@ class MCSim:
         self.functions = fcns # fcn(a_1, a_2, ... , a_n)
 
         self.distributions = [] # Distribution objects
-        self.distributed_values = [] # inputs
+        self.distributed_values = [] # inputs, values from distributions
         self.results = [] # outputs, returned values from functions
 
         self.stats_PDF = []
@@ -121,16 +127,21 @@ class MCSim:
 
     def addDistribution(self, d:Distribution):
         """
-        Adds a distribution to the list of distributions for the simulation. The order of distributions corresponds to the order of function arguments.
+        Adds a distribution to the list of distributions for the simulation.
+        The order of distributions corresponds to the order of function arguments.
+        This function calls 'self.clear()' without resetting the number of shots
         
         :param d: Distribution object to add
         :type d: Distribution
         """
         self.distributions.append(d)
+        self.clear()
 
     def updateDistribution(self, index:int, d:Distribution):
         """
-        updates an existing distribution at the specified index with a new distribution. The index corresponds to the order of function arguments.
+        updates an existing distribution at the specified index with a new distribution.
+        The index corresponds to the order of function arguments.
+        This function calls 'self.clear()' without resetting the number of shots
         
         :param index: Index of the distribution to update
         :type index: int
@@ -138,24 +149,48 @@ class MCSim:
         :type d: Distribution
         """
         self.distributions[index] = d
+        self.clear()
 
-    def __clear__(self)->None:
+    def clear(self, resetShots=False)->None:
+        """
+        Clears following data:
+        - distributed values obtained from each distribution
+        - results from all 'self.fcn'
+        - statistical data
+        when 'resetShots' is True self.shots will be set to 0
+        
+        :param resetShots: If True: self.shots will be set to 0
+        """
         self.distributed_values.clear()
         self.results.clear()
         self.stats_bin_edges.clear()
         self.stats_bin_middle_pts.clear()
         self.stats_CDF.clear()
         self.stats_PDF.clear()
+        if resetShots: self.shots=0
 
     def simulate(self, N=None)->None:
-        self.__clear__()           
-                
+        """
+        Run simulation.
+        
+        If 'N' == None then self.shots will be used as number of shots
+        If 'N' is an 'int'>0 then self.shots will be set to N, which then
+        will be used as the new number of shots.
+
+        The raw values from each distribution is stored in self.distributed_values.
+        Results are stored in self.results.
+        
+        :param N: None or 'int'>0
+        """       
+        self.clear()
+
         ## distribute
         for dist in self.distributions:
             if not (N == None):
                 if N > 0:
                     self.shots = int(N)
-            dist.distribute(self.shots)             
+            dist.distribute(self.shots)  
+        if self.shots <= 0: raise ValueError("number of shots must be > 0")           
                 
         ## initialise list  
         for dist in self.distributions:
@@ -170,6 +205,16 @@ class MCSim:
             self.results.append(fcn(*self.distributed_values))            
 
     def simulate_and_append(self, N:int)->None:
+        """
+        Runs N additional shots and appends them to the
+        existing samples and results. If there are no results
+        yet, it behaves like simulate(N). Clears the computed
+        PDF/CDF. Call computePDF_CDF() again if needed.
+
+        :param N: Number of additional shots (N > 0)
+        :type N: int
+        :raises ValueError: If N <= 0
+        """
         if N <= 0:
             raise ValueError("N > 0")
         if len(self.results) == 0 or len(self.distributed_values) == 0:
@@ -233,7 +278,7 @@ class MCSim:
                 self.stats_PDF.append(np.array(tmp_p))
                 self.stats_CDF.append(np.array(tmp_c))
             else:
-                raise TypeError("Dimensions must be eiter '(n,)' or '(n,m)'")
+                raise TypeError("Dimensions must be either '(n,)' or '(n,m)'")
 
     def getValueForCDF_P_1D(self,p,fcn_index:int):
         # 0 <= p <= 1 --> from CDF
@@ -270,7 +315,7 @@ class MCSim:
 
         return r_min, r_max, r_mean, r_median
 
-    def plotPDF_CDF_1D_Data(self, fcn_indices=[], xlabel="", ylabelPDF="", ylabelCDF="",title="", p_intervall = None, block=True):
+    def plotPDF_CDF_1D_Data(self, fcn_indices=[], xlabel="", ylabelPDF="", ylabelCDF="",title="", p_interval = None, block=True):
         # results of function must be scalar nd.array e.g. (n,)
         if len(fcn_indices) < 1:
             raise ValueError("'indices' must not be emtpy")
@@ -280,13 +325,13 @@ class MCSim:
         # --> None : nothing happens
         # --> (a,b): user defined probability intervall, 0 <= a < b <= 1
         # --> a:float : 0 < a < 1, calculate and set intervall symmetrically
-        if type(p_intervall) == tuple:
-            if len(p_intervall) == 2:
-                p_lower, p_upper = p_intervall
+        if type(p_interval) == tuple:
+            if len(p_interval) == 2:
+                p_lower, p_upper = p_interval
             else:
                 raise IndexError("")
-        elif type(p_intervall) == float:
-            p_lower, p_upper = getSymBoundsFromP(p_intervall)            
+        elif type(p_interval) == float:
+            p_lower, p_upper = getSymBoundsFromP(p_interval)            
         
         plt.figure(thread_time_ns())        
         plt.subplot(2,1,1)

@@ -1,8 +1,64 @@
 import numpy as np
 import pytest
 import smclib as smc
+from scipy.special import erfc
+
+def CDF_normal(x, mu, sig):
+    # P(X<=x) of N(mu, sig) --> erfc((mu-x)/(sig*sqrt(2)))/2, erfc := 1-erf
+    # with mu=mean, sig=standard deviation
+    return erfc((mu-x)/(sig*np.sqrt(2)))/2
 
 seeds = [0,1,2,3,4]
+
+@pytest.mark.parametrize("seed", seeds)
+def test_getValueForCDF_P_1D(seed):
+    atol = 5e-3
+    rng = np.random.default_rng(seed)
+    
+    S = smc.MCSim(fcns=[lambda a:a], shots=int(15e6))
+    
+    S.addDistribution(smc.dist_uniform(-2, 8,rng=rng))
+    S.simulate()
+    assert np.isclose(S.getValueForCDF_P_1D(p=0.2,fcn_index=0), 0.0, atol=atol)
+
+    mu = -3.31
+    sig = 2.15
+    v = -1.0
+    S.updateDistribution(0,smc.dist_normal(mu,sig,rng))
+    assert int(15e6) == S.shots
+    S.simulate()
+    assert np.isclose(
+        S.getValueForCDF_P_1D(p=CDF_normal(v,mu,sig),fcn_index=0),
+        v,
+        atol=atol
+    )
+
+@pytest.mark.parametrize("seed", seeds)
+def test_getCDF_PForValue_1D(seed):
+    atol = 4e-4
+    rng = np.random.default_rng(seed)
+
+    S = smc.MCSim(fcns=[lambda a:a], shots=int(15e6))
+
+    S.addDistribution(smc.dist_uniform(-2, 8,rng=rng))
+    S.simulate()
+    assert np.isclose(
+        S.getCDF_PForValue_1D(1.0,0)-S.getCDF_PForValue_1D(0.0,0),
+        0.1,
+        atol=atol
+    )
+
+    mu = -3.31
+    sig = 2.15
+    S.updateDistribution(0,smc.dist_normal(mu,sig,rng))
+    assert int(15e6) == S.shots
+    S.simulate()    
+    
+    assert np.isclose(
+        S.getCDF_PForValue_1D(-1,0),
+        CDF_normal(-1,mu,sig),
+        atol=atol
+    )
 
 @pytest.mark.parametrize("seed", seeds)
 def test_worst_best_mean_from_uniform_dists(seed):   
@@ -77,9 +133,19 @@ def test_uniform_pts_in_circle(seed):
     print(f"quadrants distribution difference: {tmp} of {N_points} points --> uneven = {(100*tmp/N_points)}%")
     assert tmp < N_points * rtol
 
+def test_check_translation_circ_dist():
+    z = (-2.55, 3.91)
+    dist = smc.dist_uniform_points_in_circle(
+        diameter=0.0,
+        rng=np.random.default_rng(),
+        zero=z)
+    dist.distribute(10)
+    assert np.allclose(dist.distribution[0],z[0])
+    assert np.allclose(dist.distribution[1],z[1]) 
+
 @pytest.mark.parametrize("seed", seeds)
 def test_distributions_updateFunction_statistics(seed):
-    atol = 0.001
+    atol = 1e-3
     fcn = lambda a : a
 
     sim = smc.MCSim([fcn],int(15e6))
@@ -104,13 +170,13 @@ def test_distributions_updateFunction_statistics(seed):
     assert np.isclose(mu,0.25,atol=atol)
     assert np.isclose(md,0.25,atol=atol)
 
-    sim.updateDistribution(index=0,d=smc.dist_normal(mean=0.0, sigma=1.0, rng=np.random.default_rng(seed)))
+    sim.updateDistribution(index=0,d=smc.dist_normal(mean=0.7, sigma=1.0, rng=np.random.default_rng(seed)))
     sim.simulate()
     mi, ma, mu, md = sim.getStatsPDF_1D(p=0.682689492,fcn_index=0)
-    assert np.isclose(mi,-1,atol=atol)
-    assert np.isclose(ma,+1,atol=atol)
-    assert np.isclose(mu,0.0,atol=atol)
-    assert np.isclose(md,0.0,atol=atol)
+    assert np.isclose(mi,-0.3,atol=atol)
+    assert np.isclose(ma,+1.7,atol=atol)
+    assert np.isclose(mu,0.7,atol=atol)
+    assert np.isclose(md,0.7,atol=atol)
 
 def test_TestMatrix1():
     N = 2
@@ -197,3 +263,14 @@ def test_simulate_append(seed):
         np.isclose(S.distributed_values[i], Q.distributed_values[i]).ravel()
         for i in range(len(S.distributed_values))
     ]))
+
+def test_update_discards_old_samples():
+    rng = np.random.default_rng(0)
+    S = smc.MCSim([lambda a: a], 1000)
+    S.addDistribution(smc.dist_uniform(0, 1, rng))
+    S.simulate()
+    S.updateDistribution(0, smc.dist_uniform(100, 101, rng))
+    S.simulate_and_append(500)
+    S.simulate_and_append(500)
+    assert S.shots == len(S.results[0]) == 1000
+    assert S.results[0].min() >= 100

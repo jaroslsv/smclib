@@ -94,14 +94,13 @@ optimisation.")
 input("\nPress Enter to continue...")
 
 p=0.95
-print(f"Let's continue with the width of e.g. the {100*p}% intervall as\n\
+print(f"Let's continue with the width of e.g. the {100*p}% interval as\n\
 a 'stop'-marker")
 
 S.computePDF_CDF(200)
-S.plotPDF_CDF_1D_Data([0],xlabel="values",block=False, p_intervall=p)
+S.plotPDF_CDF_1D_Data([0],xlabel="values",block=False, p_interval=p)
 
-S.__clear__()
-S.shots = 0
+S.clear(resetShots=True)
 M = []
 i = 1
 for shots in shot_steps:
@@ -124,7 +123,7 @@ plt.semilogx(M[0],M[2]-M[1],marker="x",label="sweeping")
 plt.legend()
 plt.grid(True)
 plt.xlabel("number of shots")
-plt.ylabel(f"{100*p}% intervall")
+plt.ylabel(f"{100*p}% interval")
 
 plt.subplot(2,1,2)
 plt.loglog(M[0],np.abs(np.diff(M[2]-M[1],prepend=0)),marker="x",label="sweeping")
@@ -134,3 +133,6 @@ plt.xlabel("number of shots")
 plt.ylabel(f"abs. difference to last value")
 
 plt.show(block=True)
+
+# tbd mit gleitendem durchschnitt und anderen methoden + verweis auf JCGM 101:2008
+# hier weitermachen
