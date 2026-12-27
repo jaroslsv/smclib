@@ -10,7 +10,7 @@ from matplotlib.ticker import MaxNLocator
 from time import thread_time_ns
 from math import isclose
 
-def _getSymBoundsFromP(p:float):
+def getSymBoundsFromP(p:float)->tuple:
     # p := [0, 1]
     # returns --> tuple
     if 0.0 <= p and p <= 1.0:
@@ -32,7 +32,7 @@ def createTestMatrix(N:int, v:list):
     b = len(v)
     return [[v[(j // b**i) % b] for j in range(b**N)] for i in range(N)]
 
-def uniform_pts_in_circle(d:float,N:int,rng:np.random.Generator):
+def uniform_pts_in_circle(d:float,N:int,rng:np.random.Generator)->np.ndarray:
     """
     Creates N points uniformly distributed in a circle with diameter d.
     
@@ -139,7 +139,7 @@ class MCSim:
         """
         self.distributions[index] = d
 
-    def __clear__(self):
+    def __clear__(self)->None:
         self.distributed_values.clear()
         self.results.clear()
         self.stats_bin_edges.clear()
@@ -147,7 +147,7 @@ class MCSim:
         self.stats_CDF.clear()
         self.stats_PDF.clear()
 
-    def simulate(self, N=None):
+    def simulate(self, N=None)->None:
         self.__clear__()           
                 
         ## distribute
@@ -169,7 +169,7 @@ class MCSim:
         for fcn in self.functions:
             self.results.append(fcn(*self.distributed_values))            
 
-    def simulate_and_append(self, N:int):
+    def simulate_and_append(self, N:int)->None:
         if N <= 0:
             raise ValueError("N > 0")
         if len(self.results) == 0 or len(self.distributed_values) == 0:
@@ -197,7 +197,7 @@ class MCSim:
         self.shots += clone.shots          
        
     @staticmethod
-    def getPDF_CDF(data:np.ndarray, bins:int=100):        
+    def getPDF_CDF(data:np.ndarray, bins:int=100)->tuple:        
         pdf, bin_edges = np.histogram(data,bins=bins)
         cdf = np.cumsum(pdf)
         cdf = cdf / np.max(cdf)
@@ -246,12 +246,12 @@ class MCSim:
         r = np.sort(self.results[fcn_index])
         return np.searchsorted(r, value, side="right") / len(r)
 
-    def getStatsPDF_1D(self,p,fcn_index:int):
+    def getStatsPDF_1D(self,p,fcn_index:int)->tuple:
         # p as 'float' 0 <= p <= 1 OR as tuple (float, float)
         # min, max, mean, median
         lo, hi = None, None
         if isinstance(p, float):
-            lo, hi = _getSymBoundsFromP(p)
+            lo, hi = getSymBoundsFromP(p)
         elif isinstance(p, tuple):
             if len(p) == 2:
                 lo, hi = p                
@@ -286,7 +286,7 @@ class MCSim:
             else:
                 raise IndexError("")
         elif type(p_intervall) == float:
-            p_lower, p_upper = _getSymBoundsFromP(p_intervall)            
+            p_lower, p_upper = getSymBoundsFromP(p_intervall)            
         
         plt.figure(thread_time_ns())        
         plt.subplot(2,1,1)
